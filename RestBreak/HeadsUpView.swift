@@ -10,7 +10,7 @@ struct HeadsUpView: View {
         Group {
             if case let .headsUp(exercise, remaining) = model.state {
                 HStack(spacing: 14) {
-                    Image(systemName: "figure.run")
+                    Image(systemName: "heart.fill")
                         .font(.title2)
                         .foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 2) {

@@ -8,7 +8,7 @@ struct RestBreakApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        MenuBarExtra("RestBreak", systemImage: "figure.run") {
+        MenuBarExtra("RestBreak", systemImage: "heart.fill") {
             MenuContentView().environmentObject(model)
         }
 
