@@ -1,0 +1,37 @@
+name: RestBreak
+options:
+  bundleIdPrefix: com.tijmenwierenga
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+packages:
+  RestCore:
+    path: RestCore
+
+targets:
+  RestBreak:
+    type: application
+    platform: macOS
+    sources:
+      - path: RestBreak
+    dependencies:
+      - package: RestCore
+        product: RestCore
+    info:
+      path: Support/Info.plist
+      properties:
+        LSUIElement: true            # menu-bar agent: no Dock icon, no main window
+        CFBundleDisplayName: RestBreak
+        LSMinimumSystemVersion: "14.0"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tijmenwierenga.RestBreak
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"       # ad-hoc "sign to run locally"; no Apple account needed
+        DEVELOPMENT_TEAM: ""
+        ENABLE_HARDENED_RUNTIME: NO
