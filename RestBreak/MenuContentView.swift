@@ -5,6 +5,7 @@ import RestCore
 /// The menu-bar dropdown: status, today's progress, and the main controls.
 struct MenuContentView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Text(statusLine)
@@ -21,7 +22,12 @@ struct MenuContentView: View {
 
         Divider()
 
-        SettingsLink { Text("Settings…") }
+        Button("Settings…") {
+            // Accessory apps don't auto-activate, so the Settings window would
+            // open behind other apps. Bring RestBreak to the front first.
+            NSApp.activate(ignoringOtherApps: true)
+            openSettings()
+        }
         Button("Quit RestBreak") { NSApplication.shared.terminate(nil) }
     }
 

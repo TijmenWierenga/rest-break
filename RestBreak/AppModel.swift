@@ -38,11 +38,14 @@ final class AppModel: ObservableObject {
     }
 
     private func startTimer() {
-        // .common mode so the countdown keeps ticking while the menu is open.
+        // .default mode (not .common): while a menu or other UI tracking is
+        // active the timer pauses, so the open menu isn't rebuilt every second
+        // (which caused a hover/divider glitch). The countdown simply snapshots
+        // while the menu is open — standard menu behavior — and resumes on close.
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.tick()
         }
-        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.add(timer, forMode: .default)
         self.timer = timer
     }
 
