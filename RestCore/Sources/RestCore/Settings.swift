@@ -9,6 +9,9 @@ public struct Settings: Equatable, Codable, Sendable {
     public var awayThreshold: Duration
     public var enabledExerciseIDs: Set<String>
     public var soundEnabled: Bool
+    /// Hold breaks while the mic or camera is in use (so calls/recordings are
+    /// never interrupted). On by default.
+    public var pauseDuringMedia: Bool
 
     public static let workIntervalRange = Duration.seconds(15 * 60)...Duration.seconds(90 * 60)
     public static let breakDurationRange = Duration.seconds(60)...Duration.seconds(10 * 60)
@@ -23,7 +26,8 @@ public struct Settings: Equatable, Codable, Sendable {
         maxSnoozes: Int = 2,
         awayThreshold: Duration = .seconds(5 * 60),
         enabledExerciseIDs: Set<String> = Set(Exercise.catalog.map(\.id)),
-        soundEnabled: Bool = true
+        soundEnabled: Bool = true,
+        pauseDuringMedia: Bool = true
     ) {
         self.workInterval = workInterval.clamped(to: Self.workIntervalRange)
         self.breakDuration = breakDuration.clamped(to: Self.breakDurationRange)
@@ -32,6 +36,27 @@ public struct Settings: Equatable, Codable, Sendable {
         self.awayThreshold = awayThreshold.clamped(to: Self.awayThresholdRange)
         self.enabledExerciseIDs = enabledExerciseIDs
         self.soundEnabled = soundEnabled
+        self.pauseDuringMedia = pauseDuringMedia
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case workInterval, breakDuration, snoozeDuration, maxSnoozes
+        case awayThreshold, enabledExerciseIDs, soundEnabled, pauseDuringMedia
+    }
+
+    /// Custom decoding so a `state.json` written before `pauseDuringMedia`
+    /// existed still loads — the missing key defaults to on. Encoding stays
+    /// synthesized (writes every key).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        workInterval = try c.decode(Duration.self, forKey: .workInterval)
+        breakDuration = try c.decode(Duration.self, forKey: .breakDuration)
+        snoozeDuration = try c.decode(Duration.self, forKey: .snoozeDuration)
+        maxSnoozes = try c.decode(Int.self, forKey: .maxSnoozes)
+        awayThreshold = try c.decode(Duration.self, forKey: .awayThreshold)
+        enabledExerciseIDs = try c.decode(Set<String>.self, forKey: .enabledExerciseIDs)
+        soundEnabled = try c.decode(Bool.self, forKey: .soundEnabled)
+        pauseDuringMedia = try c.decodeIfPresent(Bool.self, forKey: .pauseDuringMedia) ?? true
     }
 }
 

@@ -38,10 +38,17 @@ public struct WorkTimer {
     }
 
     /// Advance by one real-world tick. `idle` is how long since the last user
-    /// input as of now. If the user has been away past the threshold, the
-    /// countdown resets (a long absence already counts as a break); otherwise
-    /// the elapsed time accrues toward the next break.
-    public mutating func tick(elapsed: Duration, idle: Duration) {
+    /// input as of now. `mediaActive` is whether the mic/camera is in use. While
+    /// media is active the countdown is *held* (no accrual and no idle-reset) so
+    /// a call is never interrupted and the timer resumes where it left off when
+    /// the call ends — media takes precedence over idle. Otherwise: if the user
+    /// has been away past the threshold the countdown resets (a long absence
+    /// already counts as a break); else the elapsed time accrues toward the next
+    /// break.
+    public mutating func tick(elapsed: Duration, idle: Duration, mediaActive: Bool = false) {
+        if mediaActive {
+            return   // on a call: hold steady — no accrual, and no idle-reset either
+        }
         if idle >= awayThreshold {
             accumulated = .zero
             return

@@ -53,6 +53,27 @@ struct WorkTimerTests {
         #expect(!timer.isBreakDue)   // would be due (18s) if the reset hadn't happened
     }
 
+    @Test("no work accrues while the mic/camera is active")
+    func mediaActiveFreezesAccrual() {
+        var timer = WorkTimer(workInterval: .seconds(10), awayThreshold: .seconds(300))
+
+        timer.tick(elapsed: .seconds(10), idle: .zero, mediaActive: true)
+
+        #expect(!timer.isBreakDue)
+    }
+
+    @Test("media-active holds steady even past the idle threshold (no reset)")
+    func mediaActiveBeatsIdleReset() {
+        var timer = WorkTimer(workInterval: .seconds(10), awayThreshold: .seconds(300))
+        timer.tick(elapsed: .seconds(9), idle: .zero)   // 9s accrued, just shy
+
+        // Idle past the threshold while on a call: must NOT reset — just hold.
+        timer.tick(elapsed: .seconds(1), idle: .seconds(300), mediaActive: true)
+        timer.tick(elapsed: .seconds(1), idle: .zero)   // call ended, 1s more → 10s
+
+        #expect(timer.isBreakDue)   // would be reset (and not due) if media hadn't held it
+    }
+
     @Test("snoozing a due break postpones it by the snooze duration")
     func snoozePostpones() {
         var timer = WorkTimer(workInterval: .seconds(30), snoozeDuration: .seconds(5), maxSnoozes: 2)

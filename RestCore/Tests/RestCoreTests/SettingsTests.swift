@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 @testable import RestCore
 
 @Suite("Settings")
@@ -34,5 +35,24 @@ struct SettingsTests {
         let settings = Settings()
 
         #expect(settings.enabledExerciseIDs == Set(Exercise.catalog.map(\.id)))
+    }
+
+    @Test("pause-during-media defaults to on")
+    func pauseDuringMediaDefaultsOn() {
+        #expect(Settings().pauseDuringMedia == true)
+    }
+
+    @Test("an older saved file without the pauseDuringMedia key decodes to the default (on)")
+    func legacyFileDefaultsPauseOn() throws {
+        // Encode a settings value with the flag explicitly OFF, then strip the
+        // key to simulate a state.json written before the flag existed.
+        let data = try JSONEncoder().encode(Settings(pauseDuringMedia: false))
+        var dict = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        dict.removeValue(forKey: "pauseDuringMedia")
+        let legacy = try JSONSerialization.data(withJSONObject: dict)
+
+        let decoded = try JSONDecoder().decode(Settings.self, from: legacy)
+
+        #expect(decoded.pauseDuringMedia == true)   // missing key → on, not the stripped false
     }
 }

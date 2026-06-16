@@ -15,7 +15,7 @@ public enum EngineState: Equatable, Sendable {
 }
 
 /// The break lifecycle state machine: the pure heart of the app. The shell
-/// drives it with `tick(elapsed:idle:)` on a real timer and renders `state`;
+/// drives it with `tick(elapsed:idle:mediaActive:)` on a real timer and renders `state`;
 /// all timing, snooze, rotation and transition logic lives here and is tested
 /// without any clocks or UI.
 public struct BreakEngine {
@@ -31,6 +31,9 @@ public struct BreakEngine {
         case paused
     }
     private var phase: Phase = .working
+    /// Previous tick's media state, so we can act on the rising edge (a call
+    /// *starting*) rather than the steady state.
+    private var wasMediaActive = false
 
     public init(
         settings: Settings,
@@ -64,19 +67,26 @@ public struct BreakEngine {
 
     /// Advance by one real-world tick.
     @discardableResult
-    public mutating func tick(elapsed: Duration, idle: Duration) -> [BreakEvent] {
+    public mutating func tick(elapsed: Duration, idle: Duration, mediaActive: Bool = false) -> [BreakEvent] {
+        // A call/recording *starting* (rising edge) cancels a break that's
+        // already showing; once it's steadily active it no longer cancels, so a
+        // break the user deliberately started during a call is left alone.
+        let mediaStarted = mediaActive && !wasMediaActive
+        wasMediaActive = mediaActive
+
         switch phase {
         case .paused:
             return []
 
         case .working:
-            workTimer.tick(elapsed: elapsed, idle: idle)
-            guard workTimer.isBreakDue else { return [] }
+            workTimer.tick(elapsed: elapsed, idle: idle, mediaActive: mediaActive)
+            guard !mediaActive, workTimer.isBreakDue else { return [] }
             let exercise = rotation.next() ?? Exercise.catalog[0]
             phase = .headsUp(exercise, remaining: headsUpDuration)
             return [.headsUpStarted(exercise)]
 
         case let .headsUp(exercise, remaining):
+            if mediaStarted { return cancelBreak() }
             let next = remaining - elapsed
             guard next <= .zero else {
                 phase = .headsUp(exercise, remaining: next)
@@ -86,6 +96,7 @@ public struct BreakEngine {
             return [.breakStarted(exercise)]
 
         case let .breakActive(exercise, remaining):
+            if mediaStarted { return cancelBreak() }
             let next = remaining - elapsed
             guard next <= .zero else {
                 phase = .breakActive(exercise, remaining: next)
@@ -95,6 +106,16 @@ public struct BreakEngine {
             phase = .working
             return [.breakCompleted(exercise)]
         }
+    }
+
+    /// Abandon a showing break because a call started: reset to a fresh interval
+    /// (so no overlay is slammed up the instant the call ends) and emit nothing
+    /// — no sound, no log. The shell hides the window by reconciling to the new
+    /// `.working` state, exactly as it does for `skip()`.
+    private mutating func cancelBreak() -> [BreakEvent] {
+        workTimer.takeBreak()
+        phase = .working
+        return []
     }
 
     /// Manually request a break from the working phase (the "take a break now"

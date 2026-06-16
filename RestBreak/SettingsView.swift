@@ -23,6 +23,12 @@ struct SettingsView: View {
             }
 
             Section("General") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle("Don’t interrupt during calls", isOn: pauseDuringMediaOn)
+                    Text("Holds breaks while the microphone or camera is in use. No permission required.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Toggle("Play sounds", isOn: soundOn)
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in LoginItem.setEnabled(on) }
@@ -51,6 +57,11 @@ struct SettingsView: View {
     private var soundOn: Binding<Bool> {
         Binding(get: { model.settings.soundEnabled },
                 set: { value in update { $0.soundEnabled = value } })
+    }
+
+    private var pauseDuringMediaOn: Binding<Bool> {
+        Binding(get: { model.settings.pauseDuringMedia },
+                set: { value in update { $0.pauseDuringMedia = value } })
     }
 
     private func enabled(_ id: String) -> Binding<Bool> {

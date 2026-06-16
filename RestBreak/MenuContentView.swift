@@ -32,6 +32,11 @@ struct MenuContentView: View {
     }
 
     private var statusLine: String {
+        // While a call/recording holds the countdown, say so — but if the user
+        // deliberately started a break during a call, show the break instead.
+        if model.mediaActive, case .working = model.state {
+            return "Holding — mic/camera in use"
+        }
         switch model.state {
         case let .working(timeUntilBreak):
             return "Next break in \(timeUntilBreak.clockString)"

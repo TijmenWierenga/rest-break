@@ -160,6 +160,65 @@ struct BreakEngineTests {
         #expect(events == [.headsUpStarted(exercise)])
     }
 
+    @Test("no break fires while the mic/camera is active")
+    func noHeadsUpWhileMediaActive() {
+        var engine = BreakEngine(settings: settings(), headsUpDuration: .seconds(10))
+
+        let events = engine.tick(elapsed: work, idle: .zero, mediaActive: true)
+
+        #expect(events.isEmpty)
+        #expect(engine.state == .working(timeUntilBreak: work))   // frozen, nothing accrued
+    }
+
+    @Test("a call starting during heads-up cancels the break without logging")
+    func mediaRisingCancelsHeadsUp() {
+        var engine = BreakEngine(settings: settings(), headsUpDuration: .seconds(10))
+        engine.tick(elapsed: work, idle: .zero)   // -> heads-up
+
+        let events = engine.tick(elapsed: .seconds(1), idle: .zero, mediaActive: true)   // call starts
+
+        #expect(events.isEmpty)
+        #expect(engine.state == .working(timeUntilBreak: work))   // reset to a fresh interval
+    }
+
+    @Test("a call starting during an active break dismisses it without completing")
+    func mediaRisingCancelsActiveBreak() {
+        var engine = BreakEngine(settings: settings(), headsUpDuration: .seconds(10))
+        engine.tick(elapsed: work, idle: .zero)   // heads-up
+        engine.startNow()                          // active
+
+        let events = engine.tick(elapsed: .seconds(1), idle: .zero, mediaActive: true)   // call starts
+
+        #expect(events.isEmpty)   // NOT breakCompleted — no sound, no log
+        #expect(engine.state == .working(timeUntilBreak: work))
+    }
+
+    @Test("a manual break requested during an ongoing call is honored")
+    func manualBreakSurvivesOngoingCall() {
+        var engine = BreakEngine(settings: settings(), headsUpDuration: .seconds(10))
+        engine.tick(elapsed: .seconds(1), idle: .zero, mediaActive: true)   // call already in progress
+
+        engine.requestBreak()                                               // user explicitly asks
+        if case .headsUp = engine.state {} else { Issue.record("expected heads-up"); return }
+
+        // A further media-active tick is level (not a rising edge) → must not cancel.
+        engine.tick(elapsed: .seconds(1), idle: .zero, mediaActive: true)
+        if case .headsUp = engine.state {} else { Issue.record("manual break was wrongly cancelled") }
+    }
+
+    @Test("the countdown freezes during a call and resumes when it ends")
+    func mediaClearsThenBreakFires() {
+        var engine = BreakEngine(settings: settings(), headsUpDuration: .seconds(10))
+        engine.tick(elapsed: work - .seconds(1), idle: .zero)              // 1s shy of due
+        engine.tick(elapsed: .seconds(60), idle: .zero, mediaActive: true) // call: held, still 1s shy
+        if case .working = engine.state {} else { Issue.record("expected still working while held"); return }
+
+        let events = engine.tick(elapsed: .seconds(1), idle: .zero)        // call ended → due
+
+        #expect(events.count == 1)   // headsUpStarted
+        if case .headsUp = engine.state {} else { Issue.record("expected heads-up after the call ended") }
+    }
+
     @Test("only enabled exercises are used")
     func respectsEnabledExercises() {
         var engine = BreakEngine(settings: settings(enabled: ["calf-raises"]), headsUpDuration: .seconds(10))

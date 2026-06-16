@@ -11,6 +11,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var todayCount: Int = 0
     @Published private(set) var streak: Int = 0
     @Published private(set) var canSnooze: Bool = false
+    /// Whether breaks are currently being held because the mic/camera is in use.
+    @Published private(set) var mediaActive: Bool = false
 
     var isPaused: Bool {
         if case .pausedForToday = state { return true }
@@ -22,6 +24,7 @@ final class AppModel: ObservableObject {
     private let store = Store()
     private let sounds = SoundPlayer()
     private let calendar = Calendar.current
+    private var capture = CaptureMonitor()
     private var timer: Timer?
     private lazy var presenter = BreakWindowPresenter(model: self)
 
@@ -51,7 +54,11 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         let idle = Duration.seconds(Int(IdleMonitor.idleSeconds()))
-        process(engine.tick(elapsed: .seconds(1), idle: idle))
+        // Only poll the capture devices when the feature is on, so disabling it
+        // is a clean no-op that behaves exactly like before.
+        let media = settings.pauseDuringMedia && capture.isActive()
+        process(engine.tick(elapsed: .seconds(1), idle: idle, mediaActive: media))
+        mediaActive = media
         publish()
     }
 
@@ -107,8 +114,11 @@ final class AppModel: ObservableObject {
             maxSnoozes: proposed.maxSnoozes,
             awayThreshold: proposed.awayThreshold,
             enabledExerciseIDs: proposed.enabledExerciseIDs,
-            soundEnabled: proposed.soundEnabled
+            soundEnabled: proposed.soundEnabled,
+            pauseDuringMedia: proposed.pauseDuringMedia
         )
+        // Note: pauseDuringMedia is deliberately excluded — toggling it must not
+        // rebuild the engine and reset the running countdown.
         let timingChanged =
             clamped.workInterval != settings.workInterval ||
             clamped.breakDuration != settings.breakDuration ||
